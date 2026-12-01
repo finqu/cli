@@ -523,6 +523,119 @@ describe('src/services/themeApi.js', () => {
       await expect(themeApi.getAssets()).rejects.toMatchObject({ status: 500 });
       // Note: Error logger isn't called directly in getAssets for list errors
     });
+
+    it('should follow X-Pagination-Count across all pages when listing assets', async () => {
+      const seenPages = [];
+      server.use(
+        http.get(
+          'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets',
+          ({ request }) => {
+            const url = new URL(request.url);
+            const page = Number(url.searchParams.get('page') || '1');
+            seenPages.push(url.searchParams.get('page'));
+            const pages = {
+              1: [{ path: 'assets/a.css', type: 'file' }],
+              2: [{ path: 'sections/hero.liquid', type: 'file' }],
+              3: [{ path: 'config/settings_data.json', type: 'file' }],
+            };
+            return HttpResponse.json(pages[page] || pages[1], {
+              headers: {
+                'X-Pagination-Page': String(page),
+                'X-Pagination-Count': '3',
+                'X-Pagination-Limit': '50',
+                'X-Result-Count': '3',
+              },
+            });
+          },
+        ),
+      );
+
+      const assets = await themeApi.getAssets();
+      expect(seenPages).toEqual([null, '2', '3']);
+      expect(assets).toEqual([
+        { path: 'assets/a.css', type: 'file' },
+        { path: 'sections/hero.liquid', type: 'file' },
+        { path: 'config/settings_data.json', type: 'file' },
+      ]);
+    });
+
+    it('should follow Link rel=next while keeping configured host and asset[key]', async () => {
+      const seenUrls = [];
+      server.use(
+        http.get(
+          'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets',
+          ({ request }) => {
+            const url = new URL(request.url);
+            seenUrls.push(request.url);
+            const page = Number(url.searchParams.get('page') || '1');
+            if (page === 1) {
+              return HttpResponse.json([{ path: 'sections/a.liquid' }], {
+                headers: {
+                  // Reverse proxy may advertise a different host/scheme; CLI must stay on apiAssetPath
+                  Link: '<https://internal.proxy.local/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets?asset%5Bkey%5D=sections&page=2>; rel="next"',
+                },
+              });
+            }
+            return HttpResponse.json([{ path: 'sections/b.liquid' }]);
+          },
+        ),
+      );
+
+      const assets = await themeApi.getAssets('sections');
+      expect(seenUrls).toEqual([
+        'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets?asset[key]=sections',
+        'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets?asset[key]=sections&page=2',
+      ]);
+      expect(assets).toEqual([
+        { path: 'sections/a.liquid' },
+        { path: 'sections/b.liquid' },
+      ]);
+    });
+
+    it('should stop after page 1 when X-Pagination-Count is 1', async () => {
+      let calls = 0;
+      server.use(
+        http.get(
+          'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets',
+          () => {
+            calls += 1;
+            return HttpResponse.json([{ path: 'config/settings_data.json' }], {
+              headers: {
+                'X-Pagination-Page': '1',
+                'X-Pagination-Count': '1',
+              },
+            });
+          },
+        ),
+      );
+
+      const assets = await themeApi.getAssets();
+      expect(calls).toBe(1);
+      expect(assets).toEqual([{ path: 'config/settings_data.json' }]);
+    });
+
+    it('should guard against repeated page numbers in pagination headers', async () => {
+      let calls = 0;
+      server.use(
+        http.get(
+          'http://api.test.com/3.2/channels/channel-456/themes/theme-789/versions/version-abc/assets',
+          () => {
+            calls += 1;
+            return HttpResponse.json([{ path: 'config/settings_data.json' }], {
+              headers: {
+                // Broken server always claims page 1 of 2
+                'X-Pagination-Page': '1',
+                'X-Pagination-Count': '2',
+              },
+            });
+          },
+        ),
+      );
+
+      const assets = await themeApi.getAssets();
+      expect(calls).toBe(2);
+      expect(assets).toHaveLength(2);
+    });
   });
 
   describe('compileAssets()', () => {

@@ -102,13 +102,14 @@ export class HttpClient {
    * @returns {Promise<Object|Stream>} Response data or stream for streaming requests
    */
   async request(options) {
+    const { returnResponse = false, ...requestOptions } = options;
     const finalOptions = {
-      ...options,
-      headers: { ...this.defaultHeaders(), ...options.headers },
-      json: options.json !== false,
-      forever: options.forever !== false, // Keep connections alive by default
-      timeout: options.timeout || 12000,
-      gzip: options.gzip !== false, // Enable gzip compression by default
+      ...requestOptions,
+      headers: { ...this.defaultHeaders(), ...requestOptions.headers },
+      json: requestOptions.json !== false,
+      forever: requestOptions.forever !== false, // Keep connections alive by default
+      timeout: requestOptions.timeout || 12000,
+      gzip: requestOptions.gzip !== false, // Enable gzip compression by default
     };
 
     // Create a simplified log version that doesn't include auth headers or other sensitive data
@@ -231,7 +232,15 @@ export class HttpClient {
           );
         } else {
           this.logger.printVerbose(`Request successful: ${options.url}`);
-          resolve(body);
+          if (returnResponse) {
+            resolve({
+              body,
+              headers: (res && res.headers) || {},
+              status: res ? res.statusCode : undefined,
+            });
+          } else {
+            resolve(body);
+          }
         }
       });
     });

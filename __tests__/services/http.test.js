@@ -392,5 +392,30 @@ describe('HttpClient', () => {
       // Verify the result
       expect(result).toEqual({ success: true });
     });
+
+    test('should return body, headers, and status when returnResponse is true', async () => {
+      server.use(
+        http.get('https://test.com/api/paginated', () =>
+          HttpResponse.json([{ id: 1 }], {
+            status: 200,
+            headers: {
+              'X-Pagination-Page': '1',
+              'X-Pagination-Count': '3',
+              Link: '<https://test.com/api/paginated?page=2>; rel="next"',
+            },
+          }),
+        ),
+      );
+
+      const result = await httpClient.get('https://test.com/api/paginated', {
+        returnResponse: true,
+      });
+
+      expect(result.body).toEqual([{ id: 1 }]);
+      expect(result.status).toBe(200);
+      expect(result.headers['x-pagination-page']).toBe('1');
+      expect(result.headers['x-pagination-count']).toBe('3');
+      expect(result.headers.link).toContain('page=2');
+    });
   });
 });

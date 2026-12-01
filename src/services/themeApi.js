@@ -2,6 +2,102 @@ import path from 'path';
 import { randomBytes } from 'crypto';
 import mime from 'mime-types';
 import { normalizeRemoveOptions } from '../core/concurrent-progress.js';
+
+const MAX_ASSET_PAGES = 500;
+
+/**
+ * Unwrap a response returned with `{ returnResponse: true }` while staying
+ * compatible with tests/mocks that return the parsed body directly.
+ * @param {*} response
+ * @returns {{ body: *, headers: Record<string, *> }}
+ */
+function unwrapHttpResponse(response) {
+  if (
+    response &&
+    typeof response === 'object' &&
+    !Array.isArray(response) &&
+    'body' in response &&
+    'headers' in response
+  ) {
+    return {
+      body: response.body,
+      headers: response.headers || {},
+    };
+  }
+  return { body: response, headers: {} };
+}
+
+/**
+ * Read a response header case-insensitively.
+ * @param {Record<string, *>} headers
+ * @param {string} name
+ * @returns {string|null}
+ */
+function readHeader(headers, name) {
+  if (!headers || typeof headers !== 'object') return null;
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === target && value !== undefined && value !== null) {
+      return Array.isArray(value) ? value.join(', ') : String(value);
+    }
+  }
+  return null;
+}
+
+/**
+ * Determine the next page number from Finqu API pagination headers.
+ * Never guesses `currentPage + 1` blindly because the API wraps out-of-range
+ * page numbers back to page 1.
+ * @param {Record<string, *>} headers
+ * @param {number} currentPage
+ * @returns {number|null}
+ */
+function nextPageFromHeaders(headers, currentPage) {
+  const totalPagesRaw = readHeader(headers, 'x-pagination-count');
+  const pageRaw = readHeader(headers, 'x-pagination-page');
+  const totalPages = totalPagesRaw ? Number.parseInt(totalPagesRaw, 10) : NaN;
+  const headerPage = pageRaw ? Number.parseInt(pageRaw, 10) : currentPage;
+  const effectivePage =
+    Number.isInteger(headerPage) && headerPage > 0 ? headerPage : currentPage;
+
+  if (Number.isInteger(totalPages) && totalPages > 0) {
+    return effectivePage < totalPages ? effectivePage + 1 : null;
+  }
+
+  const linkHeader = readHeader(headers, 'link');
+  if (linkHeader) {
+    const match = linkHeader.match(/<([^>]+)>\s*;\s*rel=["']?next["']?/i);
+    if (match) {
+      try {
+        const nextUrl = new URL(match[1]);
+        const nextPage = Number.parseInt(
+          nextUrl.searchParams.get('page') || '',
+          10,
+        );
+        if (Number.isInteger(nextPage) && nextPage > effectivePage) {
+          return nextPage;
+        }
+      } catch {
+        // Ignore malformed Link URLs
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Append `page=<n>` to an endpoint URL, preserving existing query parameters
+ * and never switching host/scheme from our configured `apiAssetPath`.
+ * @param {string} endpoint
+ * @param {number} page
+ * @returns {string}
+ */
+function endpointForPage(endpoint, page) {
+  if (page <= 1) return endpoint;
+  const separator = endpoint.includes('?') ? '&' : '?';
+  return `${endpoint}${separator}page=${page}`;
+}
 /**
  * Theme API service for Finqu CLI
  * Handles all theme-related API operations
@@ -168,13 +264,48 @@ export class ThemeApi {
     }
 
     try {
-      const response = await this.httpClient.get(endpoint, {
+      const requestOpts = {
         forever: true,
         timeout: 12000,
         gzip: true,
-      });
+        returnResponse: true,
+      };
+      const first = unwrapHttpResponse(
+        await this.httpClient.get(endpoint, requestOpts),
+      );
 
-      return response;
+      // Single asset content or non-array response: return as-is.
+      if (!Array.isArray(first.body)) {
+        return first.body;
+      }
+
+      const items = [...first.body];
+      const visitedPages = new Set([1]);
+      let currentPage = 1;
+      let nextPage = nextPageFromHeaders(first.headers, currentPage);
+
+      while (
+        nextPage !== null &&
+        !visitedPages.has(nextPage) &&
+        visitedPages.size < MAX_ASSET_PAGES
+      ) {
+        visitedPages.add(nextPage);
+        const pageEndpoint = endpointForPage(endpoint, nextPage);
+        this.logger.printVerbose(
+          `Fetching asset list page ${nextPage} from ${pageEndpoint}`,
+        );
+        const pageRes = unwrapHttpResponse(
+          await this.httpClient.get(pageEndpoint, requestOpts),
+        );
+        if (!Array.isArray(pageRes.body) || pageRes.body.length === 0) {
+          break;
+        }
+        items.push(...pageRes.body);
+        currentPage = nextPage;
+        nextPage = nextPageFromHeaders(pageRes.headers, currentPage);
+      }
+
+      return items;
     } catch (err) {
       // For specific asset requests that fail, format the error message to be more user-friendly
       if (assetKey) {

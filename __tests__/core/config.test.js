@@ -340,6 +340,19 @@ describe('ConfigManager', () => {
       expect(configManager.data.expiresAt).toBe(1791380679313);
     });
 
+    test('should preserve apiVersion as a string so 4.0 does not coerce to 4', async () => {
+      mockFileSystem.exists.mockResolvedValue(true);
+      mockFileSystem.readFile.mockResolvedValue(
+        'FINQU_API_VERSION=4.0\nFINQU_MERCHANT=42\n',
+      );
+
+      await configManager.loadConfig();
+
+      expect(configManager.data.apiVersion).toBe('4.0');
+      expect(typeof configManager.data.apiVersion).toBe('string');
+      expect(configManager.data.merchant).toBe(42);
+    });
+
     test('should coerce boolean values from .env', async () => {
       // Note: verbose is not in KEY_MAP so it would be loaded via FINQU_ prefix fallback
       mockFileSystem.exists.mockResolvedValue(true);

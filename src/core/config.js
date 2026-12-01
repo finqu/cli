@@ -35,6 +35,9 @@ const REVERSE_KEY_MAP = Object.fromEntries(
 /** Keys that are always written to disk when present */
 const ALWAYS_PERSISTED = new Set(Object.keys(KEY_MAP));
 
+/** Keys whose .env values must stay strings (e.g. "4.0" must not become 4) */
+const STRING_ONLY_KEYS = new Set(['apiVersion']);
+
 /**
  * Parse .env file content into a key-value object.
  * Preserves raw string values; numeric conversion happens in get().
@@ -238,7 +241,9 @@ export class ConfigManager {
           if (camelKey) {
             // Only set if not already present
             if (!(camelKey in this.data)) {
-              this.data[camelKey] = coerceValue(rawValue);
+              this.data[camelKey] = STRING_ONLY_KEYS.has(camelKey)
+                ? rawValue
+                : coerceValue(rawValue);
             }
           }
           // Also keep unknown FINQU_ keys
