@@ -128,7 +128,7 @@ Read: `references/webhooks.md`
 
 ## Escalation
 
-- See [REST API overview](https://developers.finqu.com/apis-and-tools/rest-api/overview.md.txt)
-- See [REST API authentication](https://developers.finqu.com/apis-and-tools/rest-api/authentication.md.txt)
-- See [REST API error handling](https://developers.finqu.com/apis-and-tools/rest-api/error-handling.md.txt)
+- See [REST API overview](https://developers.finqu.com/apps/rest-api.md.txt)
+- See [REST API authentication](https://developers.finqu.com/apps/installation-and-oauth.md.txt)
+- See [REST API error handling](https://developers.finqu.com/apps/error-handling.md.txt)
 - Contact Finqu support for API issues

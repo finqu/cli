@@ -39,4 +39,4 @@ If your endpoint fails to respond with 2xx:
 
 ## Full Reference
 
-- [REST API webhooks](https://developers.finqu.com/apis-and-tools/rest-api/webhooks.md.txt)
+- [REST API webhooks](https://developers.finqu.com/apps/webhooks.md.txt)

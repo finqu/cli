@@ -24,4 +24,4 @@ How the Finqu REST API rate limits work and how to respect them.
 
 ## Full Reference
 
-- [REST API rate limits](https://developers.finqu.com/apis-and-tools/rest-api/rate-limits.md.txt)
+- [REST API rate limits](https://developers.finqu.com/apps/rate-limits.md.txt)

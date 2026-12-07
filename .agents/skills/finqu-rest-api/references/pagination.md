@@ -20,4 +20,4 @@ Use pagination parameters in your requests to navigate through results. Always c
 
 ## Full Reference
 
-- [REST API pagination](https://developers.finqu.com/apis-and-tools/rest-api/pagination.md.txt)
+- [REST API pagination](https://developers.finqu.com/apps/pagination.md.txt)

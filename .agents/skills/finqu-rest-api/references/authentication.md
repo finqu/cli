@@ -41,5 +41,5 @@ Request only the scopes your integration needs.
 
 ## Full Reference
 
-- [REST API authentication](https://developers.finqu.com/apis-and-tools/rest-api/authentication.md.txt)
-- [General authentication guide](https://developers.finqu.com/get-started/authentication.md.txt)
+- [REST API authentication](https://developers.finqu.com/apps/installation-and-oauth.md.txt)
+- [General authentication guide](https://developers.finqu.com/start/authentication.md.txt)

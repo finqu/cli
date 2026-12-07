@@ -45,4 +45,4 @@ For retriable errors (429, 5xx):
 
 ## Full Reference
 
-- [REST API error handling](https://developers.finqu.com/apis-and-tools/rest-api/error-handling.md.txt)
+- [REST API error handling](https://developers.finqu.com/apps/error-handling.md.txt)
