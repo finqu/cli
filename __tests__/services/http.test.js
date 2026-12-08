@@ -393,6 +393,32 @@ describe('HttpClient', () => {
       expect(result).toEqual({ success: true });
     });
 
+    test('should omit default headers overridden with undefined', async () => {
+      const authDefaultHeaders = vi.fn().mockReturnValue({
+        'User-Agent': 'Finqu CLI',
+        Authorization: 'Bearer stale-token',
+      });
+      const client = new HttpClient({
+        defaultHeaders: authDefaultHeaders,
+        logger: mockLogger,
+      });
+
+      server.use(
+        http.post('https://test.com/oauth2/register', ({ request }) => {
+          expect(request.headers.get('authorization')).toBeNull();
+          return HttpResponse.json({ client_id: 'dyn_test' }, { status: 201 });
+        }),
+      );
+
+      const result = await client.post(
+        'https://test.com/oauth2/register',
+        { client_name: 'Finqu CLI' },
+        { headers: { Authorization: undefined } },
+      );
+
+      expect(result).toEqual({ client_id: 'dyn_test' });
+    });
+
     test('should return body, headers, and status when returnResponse is true', async () => {
       server.use(
         http.get('https://test.com/api/paginated', () =>

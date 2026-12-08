@@ -14,6 +14,8 @@ const KEY_MAP = {
   apiVersion: 'FINQU_API_VERSION',
   endpoint: 'FINQU_ENDPOINT',
   authDomain: 'FINQU_AUTH_DOMAIN',
+  clientId: 'FINQU_CLIENT_ID',
+  tokenEndpointAuthMethod: 'FINQU_TOKEN_AUTH_METHOD',
   accessToken: 'FINQU_ACCESS_TOKEN',
   refreshToken: 'FINQU_REFRESH_TOKEN',
   expiresAt: 'FINQU_EXPIRES_AT',
@@ -36,7 +38,7 @@ const REVERSE_KEY_MAP = Object.fromEntries(
 const ALWAYS_PERSISTED = new Set(Object.keys(KEY_MAP));
 
 /** Keys whose .env values must stay strings (e.g. "4.0" must not become 4) */
-const STRING_ONLY_KEYS = new Set(['apiVersion']);
+const STRING_ONLY_KEYS = new Set(['apiVersion', 'clientId', 'tokenEndpointAuthMethod']);
 
 /**
  * Parse .env file content into a key-value object.

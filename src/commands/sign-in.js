@@ -33,11 +33,15 @@ export class SignInCommand extends BaseCommand {
     return [
       {
         flags: '--key <key>',
-        description: 'API key',
+        description: 'Optional confidential API key (omit to sign in with dynamic PKCE)',
       },
       {
         flags: '--secret <secret>',
-        description: 'API secret',
+        description: 'Optional confidential API secret (omit to sign in with dynamic PKCE)',
+      },
+      {
+        flags: '--auth-domain <domain>',
+        description: 'Auth domain to sign in against (default: account.finqu.com)',
       },
     ];
   }
@@ -55,6 +59,21 @@ export class SignInCommand extends BaseCommand {
     this.logger.printStatus('Signing in to Finqu API...');
 
     try {
+      if (options.authDomain) {
+        const cleaned = String(options.authDomain)
+          .trim()
+          .replace(/^https?:\/\//i, '')
+          .replace(/\/.*$/, '');
+        if (!/^[a-z0-9.-]+(?::\d+)?$/i.test(cleaned)) {
+          throw AppError.validationError(
+            `Invalid auth domain: ${options.authDomain}`,
+          );
+        }
+        if (this.config) {
+          await this.config.saveConfigValue('authDomain', cleaned);
+        }
+      }
+
       // Pass correct parameters to getAccessToken (key, secret, profileService)
       await this.app.services.tokenManager.getAccessToken(
         options.key,

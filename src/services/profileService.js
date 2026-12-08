@@ -50,22 +50,28 @@ export class ProfileService {
    * @param {string} configurationFile Path to the configuration file
    * @returns {Promise<string>} Promise that resolves with the API URL
    */
-  async getAPIUrl() {
-    // First check for resource URL saved during OAuth sign-in
-    const resourceUrl = this.configManager.get('resourceUrl');
-    if (resourceUrl) {
-      this.logger.printVerbose(
-        `Using resourceUrl from configuration: ${resourceUrl}`,
-      );
-      return resourceUrl;
-    }
+  async getAPIUrl(options = {}) {
+    const forceRefresh = Boolean(options?.forceRefresh);
 
-    // Otherwise try to get merchant endpoint from cached profile
-    if (this.selectedMerchant) {
-      this.logger.printVerbose(
-        `Using API endpoint from cached merchant: ${this.selectedMerchant.endpoints.api}`,
-      );
-      return this.selectedMerchant.endpoints.api;
+    // First check for resource URL saved during OAuth sign-in
+    if (!forceRefresh) {
+      const resourceUrl = this.configManager.get('resourceUrl');
+      if (resourceUrl) {
+        this.logger.printVerbose(
+          `Using resourceUrl from configuration: ${resourceUrl}`,
+        );
+        return resourceUrl;
+      }
+
+      // Otherwise try to get merchant endpoint from cached profile
+      if (this.selectedMerchant) {
+        this.logger.printVerbose(
+          `Using API endpoint from cached merchant: ${this.selectedMerchant.endpoints.api}`,
+        );
+        return this.selectedMerchant.endpoints.api;
+      }
+    } else {
+      this.selectedMerchant = null;
     }
 
     try {
@@ -95,6 +101,9 @@ export class ProfileService {
         );
         return this.selectedMerchant.endpoints.api;
       } else {
+        if (options?.optional) {
+          return null;
+        }
         throw new Error('No merchant account found in OAuth resource response');
       }
     } catch (err) {

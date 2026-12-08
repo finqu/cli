@@ -11,10 +11,17 @@ describe('SignInCommand', () => {
   let mockLogger;
   let mockTokenManager;
   let mockProfileService;
+  let mockConfig;
 
   beforeEach(() => {
     // Reset mocks before each test
     vi.clearAllMocks();
+
+    mockConfig = {
+      get: vi.fn(),
+      set: vi.fn(),
+      saveConfigValue: vi.fn().mockResolvedValue(undefined),
+    };
 
     // Create mock token manager
     mockTokenManager = {
@@ -39,6 +46,7 @@ describe('SignInCommand', () => {
 
     // Create mock app with required services
     mockApp = {
+      config: mockConfig,
       services: {
         tokenManager: mockTokenManager,
         profile: mockProfileService,
@@ -65,7 +73,7 @@ describe('SignInCommand', () => {
 
     it('should have correct options', () => {
       const options = command.options;
-      expect(options).toHaveLength(2);
+      expect(options).toHaveLength(3);
 
       // Check key option
       expect(options).toContainEqual({
@@ -77,6 +85,12 @@ describe('SignInCommand', () => {
       expect(options).toContainEqual({
         flags: '--secret <secret>',
         description: expect.stringContaining('API secret'),
+      });
+
+      // Check auth-domain option
+      expect(options).toContainEqual({
+        flags: '--auth-domain <domain>',
+        description: expect.stringContaining('account.finqu.com'),
       });
     });
 
@@ -132,6 +146,34 @@ describe('SignInCommand', () => {
       expect(result).toEqual({
         success: true,
       });
+    });
+
+    it('should normalize and persist --auth-domain before signing in', async () => {
+      const result = await command.execute({
+        authDomain: 'https://account.finqu.dev/oauth2',
+      });
+
+      expect(mockConfig.saveConfigValue).toHaveBeenCalledWith(
+        'authDomain',
+        'account.finqu.dev',
+      );
+      expect(mockTokenManager.getAccessToken).toHaveBeenCalledWith(
+        undefined,
+        undefined,
+        mockProfileService,
+      );
+      expect(result).toEqual({ success: true });
+    });
+
+    it('should reject an invalid --auth-domain', async () => {
+      const result = await command.execute({
+        authDomain: 'not a valid domain!',
+      });
+
+      expect(mockConfig.saveConfigValue).not.toHaveBeenCalled();
+      expect(mockTokenManager.getAccessToken).not.toHaveBeenCalled();
+      expect(result.success).toBe(false);
+      expect(result.error).toBeInstanceOf(AppError);
     });
 
     it('should handle authentication errors gracefully', async () => {

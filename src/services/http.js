@@ -103,9 +103,15 @@ export class HttpClient {
    */
   async request(options) {
     const { returnResponse = false, ...requestOptions } = options;
+    const mergedHeaders = { ...this.defaultHeaders(), ...requestOptions.headers };
+    for (const [key, value] of Object.entries(mergedHeaders)) {
+      if (value === undefined) {
+        delete mergedHeaders[key];
+      }
+    }
     const finalOptions = {
       ...requestOptions,
-      headers: { ...this.defaultHeaders(), ...requestOptions.headers },
+      headers: mergedHeaders,
       json: requestOptions.json !== false,
       forever: requestOptions.forever !== false, // Keep connections alive by default
       timeout: requestOptions.timeout || 12000,

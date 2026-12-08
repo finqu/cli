@@ -134,6 +134,9 @@ async function main() {
     // Set after loading so a stray FINQU_* key in .env cannot override the flags
     configManager.set('nonInteractive', nonInteractive);
     configManager.set('json', json);
+    if (parsed.operands[2] === 'sign-in') {
+      configManager.set('skipStartupTokenRefresh', true);
+    }
 
     if (!configManager.get('themeDir')) {
       configManager.set('themeDir', process.cwd());
