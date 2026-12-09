@@ -316,6 +316,39 @@ describe('HttpClient', () => {
       );
     });
 
+    test('should parse JSON string OAuth error bodies when json is false', async () => {
+      server.use(
+        http.post('https://test.com/oauth2/access_token', () => {
+          return HttpResponse.json(
+            {
+              error: 'invalid_grant',
+              error_description: 'The refresh token is invalid.',
+              hint: 'Token has been revoked',
+            },
+            { status: 400 },
+          );
+        }),
+      );
+
+      await expect(
+        httpClient.post('https://test.com/oauth2/access_token', null, {
+          form: {
+            grant_type: 'refresh_token',
+            refresh_token: 'spent',
+            client_id: 'dyn_test',
+          },
+          json: false,
+        }),
+      ).rejects.toEqual(
+        expect.objectContaining({
+          status: 400,
+          error: 'invalid_grant',
+          error_description: 'The refresh token is invalid.',
+          hint: 'Token has been revoked',
+        }),
+      );
+    });
+
     test('should handle server errors (5xx response)', async () => {
       // Setup MSW handler for server error response
       server.use(

@@ -47,9 +47,17 @@ export function formatErrorMessage(err, options = {}) {
   }
 
   if (typeof err.error_description === 'string' && err.error_description) {
-    parts.push(err.error_description);
+    parts.push(
+      typeof err.hint === 'string' && err.hint
+        ? `${err.error_description} (${err.hint})`
+        : err.error_description,
+    );
   } else if (typeof err.error === 'string' && err.error) {
-    parts.push(err.error);
+    parts.push(
+      typeof err.hint === 'string' && err.hint
+        ? `${err.error} (${err.hint})`
+        : err.error,
+    );
   } else if (err.error != null && typeof err.error === 'object') {
     parts.push(stringify(err.error));
   } else if (typeof err.message === 'string' && err.message) {

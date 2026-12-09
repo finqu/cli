@@ -44,6 +44,17 @@ describe('AppError', () => {
       ).toBe('HTTP 400: Missing required field');
     });
 
+    test('should append OAuth hint when present', () => {
+      expect(
+        formatErrorMessage({
+          status: 400,
+          error: 'invalid_grant',
+          error_description: 'The refresh token is invalid.',
+          hint: 'Token has been revoked',
+        }),
+      ).toBe('HTTP 400: The refresh token is invalid. (Token has been revoked)');
+    });
+
     test('should stringify nested object error fields', () => {
       const message = formatErrorMessage({
         status: 400,

@@ -209,18 +209,36 @@ export class HttpClient {
         if (err || (res && res.statusCode >= 400)) {
           let errorDetails = err;
 
-          // For API errors, extract meaningful information
+          // For API errors, extract meaningful information (parse JSON strings when json: false)
           if (!err && res && body) {
+            let parsedBody = body;
+            if (typeof body === 'string') {
+              try {
+                const maybeJson = JSON.parse(body);
+                if (maybeJson && typeof maybeJson === 'object') {
+                  parsedBody = maybeJson;
+                }
+              } catch {
+                // Keep non-JSON text response as-is
+              }
+            }
+
             errorDetails = {
               status: res.statusCode,
               error:
-                typeof body === 'object' && body.error
-                  ? body.error
+                typeof parsedBody === 'object' && parsedBody.error
+                  ? parsedBody.error
                   : 'Request failed',
             };
 
-            if (typeof body === 'object' && body.error_description) {
-              errorDetails.error_description = body.error_description;
+            if (
+              typeof parsedBody === 'object' &&
+              parsedBody.error_description
+            ) {
+              errorDetails.error_description = parsedBody.error_description;
+            }
+            if (typeof parsedBody === 'object' && parsedBody.hint) {
+              errorDetails.hint = parsedBody.hint;
             }
           }
 
